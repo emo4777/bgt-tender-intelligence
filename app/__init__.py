@@ -1,0 +1,2 @@
+"""BGT Tender Intelligence UI."""
+
