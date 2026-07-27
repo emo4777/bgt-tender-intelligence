@@ -165,17 +165,28 @@ with deadline_tab:
 
 with top_tab:
     top = filtered.nlargest(10, "score") if not filtered.empty else filtered
-    for tender in top.itertuples():
-        with st.expander(f"{tender.score:.1f}/10 · {tender.title}", expanded=tender.score >= 9):
-            st.write(f"**Buyer:** {tender.buyer} · **Country:** {tender.country} · **Deadline:** {tender.deadline}")
-            st.write(tender.description)
-            st.info(tender.score_explanation)
-            if tender.official_source_url:
-                st.link_button("Open source", tender.official_source_url)
+    for _, tender in top.iterrows():
+        with st.expander(
+            f"{tender['score']:.1f}/10 · {tender['title']}",
+            expanded=tender["score"] >= 9,
+        ):
+            st.write(
+                f"**Buyer:** {tender['buyer']} · "
+                f"**Country:** {tender['country']} · "
+                f"**Deadline:** {tender['deadline']}"
+            )
+            st.write(tender["description"])
+            st.info(tender["score_explanation"])
+            source_url = tender.get("official_source_url")
+            if (
+                isinstance(source_url, str)
+                and source_url.startswith(("https://", "http://"))
+            ):
+                st.link_button("Open source", source_url)
             else:
                 st.button(
                     "No source available",
-                    key=f"no_source_top_{tender.id}",
+                    key=f"no_source_top_{tender['id']}",
                     disabled=True,
                 )
 
