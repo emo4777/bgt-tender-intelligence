@@ -177,7 +177,7 @@ def intelligence_records(session: Session) -> list[dict]:
             "deadline": tender.deadline,
             "estimated_value": tender.estimated_value,
             "currency": tender.currency,
-            "source_url": tender.source_url,
+            "source_url": tender.official_source_url,
             "score": tender.score,
             "summary": analysis.summary,
             "business_opportunity": analysis.business_opportunity,

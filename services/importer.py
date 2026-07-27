@@ -5,11 +5,13 @@ from io import BytesIO
 from pathlib import Path
 from collections.abc import Iterable, Mapping
 from typing import Any, BinaryIO
+from urllib.parse import urlparse
 
 import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from intelligence.rule_based import RuleBasedIntelligenceProvider
 from models.tender import Tender
 from scoring.engine import score_tender
 from services.intelligence import analyze_tender
@@ -33,6 +35,17 @@ class ImportResult:
     imported: int = 0
     skipped: int = 0
     errors: list[str] = field(default_factory=list)
+
+
+def _public_source_url(row: Mapping[str, Any], source_identity: str) -> str | None:
+    explicit = row.get("official_source_url")
+    candidate = str(explicit).strip() if explicit not in (None, "") else source_identity
+    if candidate in ("", "nan"):
+        return None
+    parsed = urlparse(candidate)
+    if (parsed.hostname or "").casefold().endswith(".example.org"):
+        return None
+    return candidate if parsed.scheme in {"http", "https"} and parsed.netloc else None
 
 
 def _read_csv(source: str | Path | BinaryIO | BytesIO) -> pd.DataFrame:
@@ -75,11 +88,12 @@ def import_tender_records(
                 cpv_code=str(row["cpv_code"]).strip(),
                 description=str(row["description"]).strip(),
                 source_url=source_url,
+                official_source_url=_public_source_url(row, source_url),
                 score=score.score,
                 score_explanation=score.explanation,
             )
             session.add(tender)
-            session.add(analyze_tender(tender))
+            session.add(analyze_tender(tender, RuleBasedIntelligenceProvider()))
             known_urls.add(source_url)
             result.imported += 1
         except Exception as exc:

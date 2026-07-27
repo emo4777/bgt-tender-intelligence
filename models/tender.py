@@ -27,6 +27,9 @@ class Tender(Base):
     cpv_code: Mapped[str] = mapped_column(String(20), index=True)
     description: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(String(1000))
+    official_source_url: Mapped[str | None] = mapped_column(
+        String(1000), nullable=True
+    )
     score: Mapped[float] = mapped_column(Float, index=True)
     score_explanation: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))

@@ -170,7 +170,14 @@ with top_tab:
             st.write(f"**Buyer:** {tender.buyer} · **Country:** {tender.country} · **Deadline:** {tender.deadline}")
             st.write(tender.description)
             st.info(tender.score_explanation)
-            st.link_button("Open source", tender.source_url)
+            if tender.official_source_url:
+                st.link_button("Open source", tender.official_source_url)
+            else:
+                st.button(
+                    "No source available",
+                    key=f"no_source_top_{tender.id}",
+                    disabled=True,
+                )
 
 with all_tab:
     if filtered.empty:
@@ -179,13 +186,13 @@ with all_tab:
         st.dataframe(
             filtered[[
                 "score", "title", "buyer", "country", "deadline", "estimated_value",
-                "currency", "cpv_code", "score_explanation", "source_url",
+                "currency", "cpv_code", "score_explanation", "official_source_url",
             ]],
             hide_index=True,
             width="stretch",
             column_config={
                 "score": st.column_config.ProgressColumn("Fit score", min_value=0, max_value=10),
-                "source_url": st.column_config.LinkColumn("Source"),
+                "official_source_url": st.column_config.LinkColumn("Official source"),
                 "estimated_value": st.column_config.NumberColumn("Estimated value", format="%.0f"),
             },
         )

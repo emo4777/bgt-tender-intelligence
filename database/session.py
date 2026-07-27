@@ -26,6 +26,7 @@ def init_db() -> None:
     DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
     _migrate_intelligence_metadata()
+    _migrate_tender_source_metadata()
 
 
 def _migrate_intelligence_metadata() -> None:
@@ -56,6 +57,28 @@ def _migrate_intelligence_metadata() -> None:
                         f"ADD COLUMN {column_name} {definition}"
                     )
                 )
+
+
+def _migrate_tender_source_metadata() -> None:
+    """Add a separately validated public source URL to existing SQLite data."""
+    if engine.dialect.name != "sqlite":
+        return
+    inspector = inspect(engine)
+    if "tenders" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("tenders")}
+    if "official_source_url" in existing:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE tenders ADD COLUMN official_source_url VARCHAR(1000)")
+        )
+        connection.execute(
+            text(
+                "UPDATE tenders SET official_source_url = source_url "
+                "WHERE source_url LIKE 'https://ted.europa.eu/%'"
+            )
+        )
 
 
 @contextmanager

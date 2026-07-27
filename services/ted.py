@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from time import perf_counter
 from typing import Any
+import re
+from urllib.parse import urlparse
 
 import pandas as pd
 import requests
@@ -78,13 +80,26 @@ def _localized(value: Any, default: str = "") -> str:
     return default
 
 
-def _source_url(notice: dict[str, Any], publication_number: str) -> str:
-    html_links = notice.get("links", {}).get("html", {})
+def _is_official_ted_url(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    parsed = urlparse(value)
     return (
-        html_links.get("ENG")
-        or next(iter(html_links.values()), None)
-        or f"https://ted.europa.eu/en/notice/-/detail/{publication_number}"
+        parsed.scheme == "https"
+        and (parsed.hostname or "").lower() in {"ted.europa.eu", "www.ted.europa.eu"}
     )
+
+
+def _source_url(notice: dict[str, Any], publication_number: str) -> str | None:
+    html_links = notice.get("links", {}).get("html", {})
+    if isinstance(html_links, dict):
+        candidates = [html_links.get("ENG"), *html_links.values()]
+        for candidate in candidates:
+            if _is_official_ted_url(candidate):
+                return candidate
+    if re.fullmatch(r"\d{1,8}-\d{4}", publication_number):
+        return f"https://ted.europa.eu/en/notice/-/detail/{publication_number}"
+    return None
 
 
 def normalize_ted_notice(notice: dict[str, Any]) -> dict[str, Any]:
@@ -111,6 +126,7 @@ def normalize_ted_notice(notice: dict[str, Any]) -> dict[str, Any]:
             f"TED notice {publication_number} has an invalid publication date"
         ) from exc
 
+    official_source_url = _source_url(notice, publication_number)
     return {
         "title": title,
         "buyer": _localized(notice.get("organisation-name-buyer"), "Unknown buyer"),
@@ -121,7 +137,10 @@ def normalize_ted_notice(notice: dict[str, Any]) -> dict[str, Any]:
         "currency": _first(notice.get("estimated-value-cur-proc"), "EUR"),
         "cpv_code": ", ".join(cpv_codes),
         "description": description,
-        "source_url": _source_url(notice, publication_number),
+        # source_url remains the stable import identity. Only the separately
+        # validated official_source_url may be rendered as a public link.
+        "source_url": official_source_url or f"ted:{publication_number}",
+        "official_source_url": official_source_url,
     }
 
 

@@ -477,4 +477,11 @@ for record in filtered:
                 ):
                     st.session_state.pop(f"confirm_reanalyze_{record['id']}", None)
                     st.rerun()
-        st.link_button("Open tender source", record["source_url"])
+        if record["source_url"]:
+            st.link_button("Open tender source", record["source_url"])
+        else:
+            st.button(
+                "No source available",
+                key=f"no_source_intelligence_{record['id']}",
+                disabled=True,
+            )
